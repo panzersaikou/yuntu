@@ -1,4 +1,25 @@
-# Yuntu · Alex at Guangzhou Baiyun T2
+# YunTu · Guangzhou Baiyun T2
+
+| Choose a version | Main file | Speaker notes |
+| --- | --- | --- |
+| [Final presentation v2](final-v2/) · 2:28 | [Widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Final-v2-Presentation.mp4) · [Portrait MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Final-v2-Mobile.mp4) | [PDF](final-v2/YunTu-Final-v2-Cues.pdf) · [Word](final-v2/YunTu-Final-v2-Cues.docx) |
+| [Roadshow](roadshow/) · 2:00 | [Download interactive demo](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/YunTu-Roadshow-Live.html) · [Backup MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/YunTu-Roadshow.mp4) | [PDF](roadshow/YunTu-Roadshow.pdf) · [Word](roadshow/YunTu-Roadshow.docx) |
+
+## Final presentation v2
+
+At **1:14–1:33**, follow Alex from G11 to the step-free security lane at D2. Switch from 2D to 2.5D, follow the arrows in 3D and return to the floor plan with the same route and progress. The 3D sequence was rendered from the T2 model and composited into the recording. [Watch the 19-second map clip](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Maps-v2.mp4).
+
+At **2:19**, the alternate ending *After Boarding Closes* shows where Alex can get help from the airline. Rebooking is handled by airline staff.
+
+## Two-minute roadshow
+
+Download `YunTu-Roadshow-Live.html` and open the saved file in Chrome. Press **F** for full screen, **Space** to start or pause, and **R** to restart. The offline demo combines recordings with local route calculations for a simulated gate change and a coffee detour. Use the silent MP4 for a timed playback with your own narration.
+
+[现场操作说明](roadshow/START-HERE.txt) · [Download the untimed Q&A demo](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/Extra/YunTu-Live.html)
+
+---
+
+## Earlier presentation cut · 2:28
 
 [**Download the presentation cut · 2:28**](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Presentation.mp4) &nbsp; · &nbsp; [**Download the phone cut · 2:28**](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Mobile-EN.mp4)
 
