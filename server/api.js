@@ -1,5 +1,5 @@
 import { review, scanPayload } from "./tickets.js";
-import { chatPayload, validQuestion } from "./assistant.js";
+import { chatPayload, validQuestion, readStop } from "./assistant.js";
 
 const json = (body, status = 200) =>
   Response.json(body, {
@@ -108,6 +108,19 @@ export async function handle(request, env, send = fetch) {
     });
     if (!response.ok) return fail(response.status === 429 ? 429 : 502);
     const result = await response.json();
+    if (
+      !ticket &&
+      result.status === "completed" &&
+      body.route &&
+      body.progress !== "arrived"
+    ) {
+      const calls =
+        result.output?.filter((item) => item.type === "function_call") ?? [];
+      if (calls.length) {
+        const preview = calls.length === 1 && readStop(calls[0]);
+        return preview ? json({ preview }) : fail(502);
+      }
+    }
     const parts = result.output
       ?.filter((m) => m.type === "message" && m.role === "assistant")
       .flatMap((m) => m.content);

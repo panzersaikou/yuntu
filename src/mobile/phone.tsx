@@ -48,9 +48,10 @@ import { GateChange } from "./GateChange";
 import { useFlightWatch } from "../t2/FlightWatch";
 import { usePreview, PreviewPlayer } from "./RoutePreview";
 import { TripEditor } from "./TripEditor";
-import { category, stopMinutes } from "./intent";
+import { category, skipsCoffee, stopMinutes } from "./intent";
 import {
   cancelStation,
+  removeVisit,
   equipmentRoute,
   finishStation,
   inventory,
@@ -58,7 +59,14 @@ import {
 } from "./equipmentRoute";
 import type { Equipment } from "../t2/equipment";
 import { useLive } from "../t2/live";
-import { china, local, time as cnTime, point, type Timed } from "../t2/trip";
+import {
+  china,
+  local,
+  time as cnTime,
+  point,
+  timed,
+  type Timed,
+} from "../t2/trip";
 import {
   connect,
   defaultTrip,
@@ -97,7 +105,13 @@ type Message = {
   text: string;
   source?: "ai" | "local";
   place?: Location;
-  proposal?: { kind: Kind; minutes: number; delta: number; compare?: boolean };
+  proposal?: {
+    kind: Kind;
+    minutes: number;
+    delta: number;
+    compare?: boolean;
+    edit?: boolean;
+  };
 };
 const clock = (n: number) =>
   time(n) + ":" + String(new Date(n).getSeconds()).padStart(2, "0");
@@ -204,10 +218,15 @@ function App() {
   const [waiting, wait] = useState(false);
   const revision = useRef(0);
   const history = useRef<{ question: string; answer: string }[]>([]);
-  function invalidate() {
+  const lastStop = useRef<string>();
+  // Same trip, new route: discard in-flight replies, retain the conversation.
+  function invalidate(clear = false) {
     revision.current++;
     wait(false);
-    history.current = [];
+    if (clear) {
+      lastStop.current = undefined;
+      history.current = [];
+    }
   }
   useEffect(() => {
     function sync() {
@@ -417,7 +436,7 @@ function App() {
     }
   }, [live.active]);
   function reset(next: Trip) {
-    invalidate();
+    invalidate(true);
     live.end();
     override(undefined);
     setTrip(next);
@@ -775,6 +794,7 @@ function App() {
             approach: undefined,
             delta: end(path) - end(stages),
             apply: () => {
+              invalidate();
               setStops(next);
               override(undefined);
             },
@@ -782,14 +802,87 @@ function App() {
       }
     }
   }
+  // Only an optional visit can be resized. Never skip checkpoints or rewind
+  // a service that has already started.
+  function editVisit(visit: Timed | undefined, minutes: number) {
+    const p = visit?.stop_id && points.get(visit.stop_id);
+    if (
+      !visit ||
+      !p ||
+      !p.optional ||
+      arrived ||
+      (!minutes && p.kind !== "cafe")
+    )
+      return;
+    const updated = stops.flatMap((s) =>
+      s.id !== p.id ? [s] : minutes ? [{ ...s, minutes }] : [],
+    );
+    const next = !indoor
+      ? journey(trip, updated, held?.kind).stages
+      : !minutes
+        ? removeVisit(
+            stages,
+            live.stageIndex,
+            spent,
+            info.mps,
+            stages.indexOf(visit),
+          )
+        : timed(
+            stages.map((s) =>
+              s === visit
+                ? {
+                    ...s,
+                    service_s: Math.max(
+                      minutes * 60,
+                      spent - s.start - s.walk_s,
+                    ),
+                  }
+                : s,
+            ),
+          );
+    if (!next) return;
+    return {
+      p,
+      delta: end(next) - end(stages),
+      apply: () => {
+        if (indoor) applyRoute(next, live.holding);
+        else {
+          invalidate();
+          setStops(updated);
+          override(undefined);
+        }
+      },
+    };
+  }
+  // A model response can arrive several walking steps after the question.
+  const latestCandidate = useRef(candidate);
+  latestCandidate.current = candidate;
   async function speak(raw: string) {
     const text = raw.trim();
     if (!text) return;
     const prev = messages.at(-1)?.proposal;
     const extend = /不够|不完|更久|not enough|longer|more time/i.test(text);
-    const kind =
-      category(text) ??
-      (extend || /分钟|\d+\s*min/i.test(text) ? prev?.kind : undefined);
+    const remaining = stages.filter((s) => s.stop_id && s.end > spent);
+    const recent = remaining.find((s) => s.stop_id === lastStop.current);
+    const recentKind = recent?.stop_id
+      ? points.get(recent.stop_id)?.kind
+      : undefined;
+    const durationReply =
+      extend ||
+      /^(?:改成|改为|我(?:要|需要)|停留|留|换成|make (?:that|it)|I need|stay(?: for)?)?\s*\d+\s*(分钟|min(?:utes?)?)\s*[吧。.!]?$/i.test(
+        text,
+      );
+    const mentioned = category(text);
+    const checkingVisit =
+      recent &&
+      mentioned === recentKind &&
+      !durationReply &&
+      /刚(?:刚|才)|已安排|刚加|刚选|刚定|just added|already scheduled|scheduled stop/i.test(
+        text,
+      );
+    const kind = checkingVisit
+      ? undefined
+      : (mentioned ?? (durationReply ? (prev?.kind ?? recentKind) : undefined));
     if (waiting && !kind) return;
     const request = ++revision.current;
     const ref = text
@@ -811,6 +904,64 @@ function App() {
       wait(false);
       say([...thread, { by: "guide", text: message, place, proposal, source }]);
     };
+    if (checkingVisit && !online)
+      return answer(
+        recent.floor +
+          " · " +
+          label(recent.name) +
+          " · " +
+          mins(recent.service_s),
+      );
+    const reviewEdit = (visit: Timed, minutes: number) => {
+      const edit = editVisit(visit, minutes);
+      if (!edit)
+        return answer(
+          tr(
+            "暂时无法更改这一站，原路线保留。",
+            "I couldn't change this stop. Your route is unchanged.",
+          ),
+        );
+      const { p, delta } = edit;
+      const name = label(p.name);
+      return answer(
+        minutes
+          ? tr(
+              "把" + name + "的停留改为 " + minutes + " 分钟？",
+              "Change the stop at " + name + " to " + minutes + " min?",
+            )
+          : tr(
+              "取消" + name + "，保留其余行程？",
+              "Skip " + name + " and keep the rest of your trip?",
+            ),
+        p,
+        { kind: p.kind, minutes, delta, edit: true },
+      );
+    };
+    if (
+      kind !== "wc" &&
+      kind !== "pharmacy" &&
+      (skipsCoffee(text) ||
+        (prev?.kind === "cafe" &&
+          /^(?:跳过|算了|取消|skip|cancel|never mind)[!.。]?$/i.test(text)))
+    ) {
+      const coffee = remaining.find((s) => s.kind === "cafe");
+      return coffee
+        ? reviewEdit(coffee, 0)
+        : answer(
+            tr(
+              "行程中没有安排咖啡，继续按原路线走。",
+              "No coffee stop is scheduled. Keep following your route.",
+            ),
+          );
+    }
+    if (recent && kind && kind === recentKind && durationReply && !prev) {
+      return reviewEdit(
+        recent,
+        extend
+          ? Math.min(90, Math.ceil(recent.service_s / 60) + 5)
+          : stopMinutes(text, kind),
+      );
+    }
     if (
       !kind &&
       gate &&
@@ -914,11 +1065,20 @@ function App() {
           "Duty free is after international security and unavailable for this domestic flight.",
         ),
       );
-    if (kind) {
+    const offerStop = (kind: Kind, requested?: number | null) => {
+      const source = requested === undefined ? "local" : "ai";
       const minutes =
-        prev && prev.kind === kind && extend
+        requested ??
+        (prev && prev.kind === kind && extend
           ? Math.min(90, prev.minutes + 5)
-          : stopMinutes(text, kind);
+          : stopMinutes(text, kind));
+      if (
+        prev?.edit &&
+        kind === prev.kind &&
+        durationReply &&
+        recent?.kind === kind
+      )
+        return reviewEdit(recent, minutes);
       const notice =
         kind === "pharmacy"
           ? tr(
@@ -926,7 +1086,7 @@ function App() {
               "For emergencies in China, call 120 or get help from staff now. Do not wait for directions. This is a demo. ",
             )
           : "";
-      const option = candidate(kind, minutes);
+      const option = latestCandidate.current(kind, minutes);
       if (!option)
         return answer(
           notice +
@@ -938,6 +1098,7 @@ function App() {
       const { p, delta } = option;
       if (
         kind === "cafe" &&
+        requested == null &&
         !extend &&
         !/\d+\s*(分|min)|半小时|half an hour/i.test(text) &&
         !stages.some((s) => s.kind === "cafe" && s.end > spent)
@@ -952,6 +1113,7 @@ function App() {
             ),
           p,
           { kind, minutes, delta, compare: true },
+          source,
         );
       }
       return answer(
@@ -979,8 +1141,10 @@ function App() {
           tr("确认后才会更改行程。", "Confirm to change your trip."),
         p,
         { kind, minutes, delta },
+        source,
       );
-    }
+    };
+    if (kind) return offerStop(kind);
     if (
       gate &&
       (!online ||
@@ -999,7 +1163,23 @@ function App() {
     let failure = "";
     if (online) {
       wait(true);
+      const describeStep = (s: Timed) => ({
+        name: label(s.name).slice(0, 96),
+        kind: s.kind,
+        floor: s.floor,
+        to: s.next_floor || undefined,
+        minutes: Math.round(s.service_s / 60),
+      });
       const result = await call("ask", {
+        route: remaining.slice(0, 18).map(describeStep),
+        recent_stop: recent && describeStep(recent),
+        progress: !live.active
+          ? "planned"
+          : !indoor
+            ? live.phase
+            : spent < step.start + step.walk_s
+              ? "approaching"
+              : "at_stop",
         language,
         question: text,
         history: history.current,
@@ -1021,6 +1201,17 @@ function App() {
       });
       if (request !== revision.current) return;
       if (result.status === 200) {
+        if (result.preview) {
+          if (checkingVisit)
+            return answer(
+              recent.floor +
+                " · " +
+                label(recent.name) +
+                " · " +
+                mins(recent.service_s),
+            );
+          return offerStop(result.preview.kind, result.preview.minutes);
+        }
         history.current = [
           ...history.current.slice(-3),
           { question: text, answer: result.answer },
@@ -1084,8 +1275,13 @@ function App() {
   }
 
   function confirm(msg: Message) {
-    const { kind, minutes } = msg.proposal!;
-    const option = candidate(kind, minutes);
+    const { kind, minutes, edit } = msg.proposal!;
+    const option = edit
+      ? editVisit(
+          stages.find((s) => s.stop_id === msg.place?.id && s.end > spent),
+          minutes,
+        )
+      : candidate(kind, minutes);
     if (!option || option.p.id !== msg.place?.id) {
       notify(
         tr(
@@ -1097,6 +1293,7 @@ function App() {
     }
     if (
       kind === "cafe" &&
+      minutes > 0 &&
       (margin - option.delta * 1000 <= 0 ||
         (margin - option.delta * 1000 < trip.buffer * 60000 &&
           margin - msg.proposal!.delta * 1000 >= trip.buffer * 60000))
@@ -1118,14 +1315,22 @@ function App() {
       return;
     }
     option.apply();
+    lastStop.current = minutes ? option.p.id : undefined;
     say([
       ...messages,
       {
         by: "guide",
-        text: tr(
-          "已将 " + option.p.name + " 加入路线。",
-          "Added " + label(option.p.name) + " to your route.",
-        ),
+        text: edit
+          ? minutes
+            ? tr(
+                option.p.name + "已改为停留 " + minutes + " 分钟。",
+                "Updated " + label(option.p.name) + " to " + minutes + " min.",
+              )
+            : tr("已取消咖啡停留。", "Coffee stop removed.")
+          : tr(
+              "已将 " + option.p.name + " 加入路线。",
+              "Added " + label(option.p.name) + " to your route.",
+            ),
       },
     ]);
     navigate(live.active ? 1 : 0);
@@ -1460,7 +1665,7 @@ function App() {
               className="row-button"
               onClick={() => {
                 setStops([]);
-                invalidate();
+                invalidate(true);
                 say([]);
               }}
             >

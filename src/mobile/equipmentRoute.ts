@@ -296,7 +296,16 @@ export function cancelStation(
   spent: number,
   mps: number,
 ) {
-  const j = stages.findIndex(station);
+  return removeVisit(stages, index, spent, mps, stages.findIndex(station));
+}
+
+export function removeVisit(
+  stages: Timed[],
+  index: number,
+  spent: number,
+  mps: number,
+  j: number,
+) {
   const stop = stages[j],
     next = stages[j + 1];
   if (j < index || !stop || !next || stop.floor !== next.floor) return;

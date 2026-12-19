@@ -1,6 +1,10 @@
 // The installed PWA and the normal browser use the same origin. There is no
 // relay address, pairing code, credential or model configuration on the phone.
-export type Result = { status: number; answer: string };
+export type Result = {
+  status: number;
+  answer: string;
+  preview?: { kind: "wc" | "cafe" | "food"; minutes: number | null };
+};
 export type WebService = {
   chat: boolean;
   scan: boolean;
@@ -116,6 +120,18 @@ export async function call(
     );
     if (status === 503) void refresh();
     if (status !== 200) return { status, answer: "" };
+    const proposal = data?.preview;
+    if (
+      action === "ask" &&
+      proposal &&
+      ["wc", "cafe", "food"].includes(proposal.kind) &&
+      (proposal.minutes === null ||
+        (Number.isInteger(proposal.minutes) &&
+          proposal.minutes >= 1 &&
+          proposal.minutes <= 90))
+    ) {
+      return { status, answer: "", preview: proposal };
+    }
     if (!data || (action === "ask" && typeof data.answer !== "string"))
       return { status: 502, answer: "" };
     return {

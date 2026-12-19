@@ -29,6 +29,11 @@ const places: [Kind, RegExp, number][] = [
 ];
 const no =
   /不想|不用|不要|不需要|不喝|不去|不吃|不逛|不打算|取消|跳过|没有|不坐|无需|没带|\b(?:no|not|never|skip|without|avoid|cancel|don['’]?t|can['’]?t)\b/i;
+export function skipsCoffee(text: string) {
+  return /(?:不想|不用|不要|不需要|不喝|不去|取消|跳过|不再|别喝|放弃).{0,10}(?:咖啡|拿铁|美式)|(?:咖啡|拿铁|美式).{0,8}(?:算了|不喝|不要|取消|不用|不去了)|\b(?:no|skip|cancel|remove|without|don['’]?t want|forget|drop)\b.{0,22}\b(?:coffee|latte|cappuccino|caf[eé])/i.test(
+    text,
+  );
+}
 export function category(text: string) {
   const hit = places.find(([, pattern]) => pattern.test(text))?.[0];
   if (hit === "wc" || hit === "pharmacy") return hit;
