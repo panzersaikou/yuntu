@@ -1,12 +1,24 @@
 # Yuntu · Alex at Guangzhou Baiyun T2
 
-[**Download the full demo (3:11)**](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Full.mp4)
+[**Download the presentation cut · 2:28**](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Presentation.mp4) &nbsp; · &nbsp; [**Download the phone cut · 2:28**](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Mobile-EN.mp4)
 
-Alex takes the metro to Terminal 2, picks up a wheelchair and adds an accessible restroom stop. A gate change during lunch leaves little time for coffee. The two endings show how Yuntu responds.
+Both edits show the same trip with short English explanations and no audio. The widescreen version enlarges key messages alongside the phone recording. The portrait version keeps the entire app visible below the explanation.
 
-| Video | Duration | What happens |
-| --- | --- | --- |
-| [Main journey](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-T2.mp4) | 2:42 | Alex returns the wheelchair and reaches B167 before the cutoff. |
-| [Alternate ending](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Rebooking.mp4) | 0:28 | Alex stays at the café and asks the assistant about rebooking. |
+| Time | What to watch for |
+| --- | --- |
+| 0:00 | Alex requests wheelchair assistance, scans a ticket and asks for lunch after security. |
+| 0:21 | The route leads from Sun Yat-sen University to Terminal 2 by metro. |
+| 0:31 | Alex finds a wheelchair and confirms pickup at the station. |
+| 0:44 | An urgent restroom stop changes the route before check-in. |
+| 0:59 | The assistant identifies the accessible bag drop. Alex follows the map to security. |
+| 1:28 | A gate change during lunch triggers a new route. Is there still time for coffee? |
+| 1:46 | Alex returns the wheelchair and reaches the new gate on time. |
+| 2:09 | In an alternate ending, Alex stays at the café and asks for help after the cutoff. |
 
-The recordings use the English mobile interface with no added captions or narration. Locations, route timings and flight updates are simulated.
+The city route, travel times, equipment availability and flight updates are simulated.
+
+## Original recordings
+
+- [Full demo · 3:11](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Full.mp4)
+- [Main journey · 2:42](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-T2.mp4)
+- [Alternate ending · 0:28](https://raw.githubusercontent.com/panzersaikou/yuntu/demo-videos/Yuntu-Alex-Rebooking.mp4)
