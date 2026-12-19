@@ -21,5 +21,5 @@
     "bindings": [{ "name": "BUDGET", "class_name": "DemoBudget" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DemoBudget"] }],
-  "vars": { "CHAT_DAILY_LIMIT": "unlimited", "SCAN_DAILY_LIMIT": "unlimited", "CF_DEEPSEEK": "1" },
+  "vars": { "CHAT_DAILY_LIMIT": "unlimited", "SCAN_DAILY_LIMIT": "unlimited", "CF_DEEPSEEK": "0" },
 }
