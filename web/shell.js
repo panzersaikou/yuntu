@@ -46,10 +46,11 @@ try {
       ? t("Connecting…", "正在连接…")
       : t("On device · Connect", "本机服务 · 连接");
     if (window.yuntuService.chat) {
-      msg.textContent =
-        (local ? t("Local guide", "本机助手") : t("Online AI", "在线 AI")) +
-        " · " +
-        window.yuntuService.provider;
+      msg.textContent = local
+        ? t("Local guide", "本机助手")
+        : t("Online AI", "在线 AI") +
+          " · " +
+          (window.yuntuService.selected?.label ?? window.yuntuService.provider);
     }
     msg.classList.toggle("ok", window.yuntuService.chat && !local);
     link.textContent = [

@@ -100,12 +100,19 @@ function details(result: ScanResult, draft: Details) {
 
 type Props = {
   paired: boolean;
+  provider?: string;
   draft: Details;
   apply: (update: Details, estimated: boolean) => void;
   lock: (busy: boolean) => void;
 };
 
-export function TicketPhoto({ paired, draft, apply, lock }: Props) {
+export function TicketPhoto({
+  paired,
+  provider = "OpenAI",
+  draft,
+  apply,
+  lock,
+}: Props) {
   const input = useRef<HTMLInputElement>(null);
   const active = useRef(true);
 
@@ -154,10 +161,14 @@ export function TicketPhoto({ paired, draft, apply, lock }: Props) {
     wait(true);
     warn(0);
     try {
-      const response = await call("scan", {
-        consent: true,
-        image: photo.split(",")[1],
-      });
+      const response = await call(
+        "scan",
+        {
+          consent: true,
+          image: photo.split(",")[1],
+        },
+        provider,
+      );
       if (!active.current) return;
       if (response.status !== 200) return warn(response.status);
       const data: ScanResult = JSON.parse(response.answer);
@@ -236,12 +247,16 @@ export function TicketPhoto({ paired, draft, apply, lock }: Props) {
         <>
           <p>
             {tr(
-              "请遮住姓名、证件号、票号和条码。确认后，这张图片将经云途服务端发给 OpenAI 识别。",
-              "Hide your name, ID, ticket number and barcode. Confirming sends this image via Yuntu to OpenAI.",
+              "请遮住姓名、证件号、票号和条码。确认后，这张图片将经云途服务端发给 " +
+                provider +
+                " 识别。",
+              "Hide your name, ID, ticket number and barcode. Confirming sends this image via Yuntu to " +
+                provider +
+                ".",
             )}
           </p>
           <button className="primary" disabled={!paired} onClick={scan}>
-            {tr("同意并发送给 OpenAI", "Agree and send to OpenAI")}
+            {tr("同意并发送给 " + provider, "Agree and send to " + provider)}
           </button>
         </>
       )}

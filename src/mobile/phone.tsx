@@ -104,6 +104,7 @@ type Message = {
   by: "me" | "guide";
   text: string;
   source?: "ai" | "local";
+  model?: string;
   place?: Location;
   proposal?: {
     kind: Kind;
@@ -894,6 +895,7 @@ function App() {
     say(thread);
     write("");
     askRef.current?.blur();
+    let replyModel: string | undefined;
     const answer = (
       message: string,
       place?: Location,
@@ -902,7 +904,17 @@ function App() {
     ) => {
       if (revision.current !== request) return;
       wait(false);
-      say([...thread, { by: "guide", text: message, place, proposal, source }]);
+      say([
+        ...thread,
+        {
+          by: "guide",
+          text: message,
+          place,
+          proposal,
+          source,
+          model: replyModel,
+        },
+      ]);
     };
     if (checkingVisit && !online)
       return answer(
@@ -1201,6 +1213,7 @@ function App() {
       });
       if (request !== revision.current) return;
       if (result.status === 200) {
+        replyModel = result.model;
         if (result.preview) {
           if (checkingVisit)
             return answer(
@@ -1985,7 +1998,8 @@ function App() {
                 {m.source && (
                   <small className="author">
                     {m.source === "ai"
-                      ? tr("在线 AI", "Online AI")
+                      ? tr("在线 AI", "Online AI") +
+                        (m.model ? " · " + m.model : "")
                       : tr("本机计算", "On-device")}
                   </small>
                 )}

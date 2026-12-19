@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { tr } from "../language";
-import { host } from "./bridge";
+import { host, chooseModel } from "./bridge";
 export function connectionError(status: number) {
   if (status === 429)
     return tr(
@@ -66,31 +66,48 @@ export function WebConnect({
         </button>
       </div>
       <p role="status">{serviceStatus(service)}</p>
-      <button
-        aria-pressed={online}
-        disabled={!service.chat && service.checking}
-        onClick={async () => {
-          if (!service.chat) await service.retry();
-          if (el.current && host.yuntuService.chat) choose(true);
-        }}
-      >
-        {tr("在线 AI", "Online AI")}
-        <span>
-          {service.chat
-            ? service.provider
-            : service.checking
-              ? tr("连接中…", "Connecting…")
-              : tr("重新连接", "Reconnect")}
-        </span>
-      </button>
+      {service.chat && service.models.length ? (
+        service.models.map((m) => (
+          <button
+            key={m.id}
+            data-model={m.id}
+            aria-pressed={online && service.selected?.id === m.id}
+            onClick={() => {
+              chooseModel(m);
+              choose(true);
+            }}
+          >
+            {m.label}
+            <span>{m.provider}</span>
+          </button>
+        ))
+      ) : (
+        <button
+          aria-pressed={online}
+          disabled={!service.chat && service.checking}
+          onClick={async () => {
+            if (!service.chat) await service.retry();
+            if (el.current && host.yuntuService.chat) choose(true);
+          }}
+        >
+          {tr("在线 AI", "Online AI")}
+          <span>
+            {service.chat
+              ? service.provider
+              : service.checking
+                ? tr("连接中…", "Connecting…")
+                : tr("重新连接", "Reconnect")}
+          </span>
+        </button>
+      )}
       <button aria-pressed={!online} onClick={() => choose(false)}>
         {tr("本机助手", "Local guide")}
         <span>{tr("离线可用", "Works offline")}</span>
       </button>
       <p>
         {tr(
-          "在线 AI 回答开放问题。路线和时间由手机计算。机票图片只在你确认后发送。",
-          "Online AI answers open questions. Routes and times are calculated on this phone. A photo is sent only after you confirm.",
+          "路线和时间由手机计算。切换服务商时不转发之前的对话。Cloudflare 模型不可用时会尝试 Llama。",
+          "This phone computes routes. Chat history stays with the selected provider. Cloudflare can use Llama as a backup.",
         )}
       </p>
       {service.chat && (

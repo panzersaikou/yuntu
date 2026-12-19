@@ -282,6 +282,7 @@ export function TripEditor({
           </p>
           <TicketPhoto
             paired={paired}
+            provider={service?.scanProvider}
             draft={draft}
             lock={lock}
             apply={(values, isEstimate) => {

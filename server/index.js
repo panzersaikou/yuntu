@@ -1,8 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { handle, limit } from "./api.js";
 
-// One SQLite-backed object provides an atomic daily spending cap across regions.
-// Persist only today's two counters. The one-minute burst window is in memory.
+// Optional operator-set daily limits use a single counter across all regions.
 export class DemoBudget extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -10,18 +9,9 @@ export class DemoBudget extends DurableObject {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS totals (action TEXT PRIMARY KEY, day INTEGER, used INTEGER)",
     );
-    this.hits = new Map();
   }
-  reserve(action, client) {
+  reserve(action) {
     const now = Date.now();
-    const minute = Math.floor(now / 60000);
-    if (this.minute !== minute) {
-      this.hits.clear();
-      this.minute = minute;
-    }
-    const key = action + "|" + client;
-    const hits = this.hits.get(key) || 0;
-    if (hits >= (action === "ask" ? 12 : 4)) return false;
     const cap = limit(this.env, action);
     if (!cap) return false;
     const day = Math.floor((now + 8 * 3600000) / 86400000);
@@ -35,7 +25,6 @@ export class DemoBudget extends DurableObject {
       cap,
     );
     if (result.toArray().length !== 1) return false;
-    this.hits.set(key, hits + 1);
     return true;
   }
 }

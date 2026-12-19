@@ -16,7 +16,7 @@
 | Build command | 留空 |
 | Deploy command | `npx wrangler deploy` |
 
-4. 第一次部署完成后，在 **yuntuu → Settings → Variables and Secrets → Add** 选择 **Secret**，名称填 `OPENAI_API_KEY`，值填自己的 OpenAI API Key。保存并点 **Deploy**。请只在 Worker 运行时的 Secret 中填写，不要写入 GitHub、前端或 Build 变量。省略这一步会使用 Cloudflare Workers AI 进行文本问答，机票需要手动填写。
+4. 第一次部署完成后，在 **yuntuu → Settings → Variables and Secrets → Add** 选择 **Secret**，名称填 `OPENAI_API_KEY`，值填自己的 OpenAI API Key。保存并点 **Deploy**。请只在 Worker 运行时的 Secret 中填写，不要写入 GitHub、前端或 Build 变量。使用 DeepSeek 官方接口时，新增同名 Secret `DEEPSEEK_API_KEY`。不填密钥也能通过 Cloudflare Workers AI 体验问答和识票。
 5. 在 **Overview → Visit** 打开生产地址。在域名后加 `/share`，即可投屏或点 **Save QR** 保存二维码。二维码由浏览器生成，指向当前域名的首页。保持同一个生产域名，后续更新可以沿用这张码。
 
 ## 现场怎么演示
@@ -29,9 +29,9 @@
 
 ## 费用和隐私
 
-扫码网页公开可访问，在线文字问答优先使用部署者的 OpenAI API 额度。未配置 OpenAI 时使用 Cloudflare Workers AI（Llama 3.3 70B），消耗相应账户的额度。服务商显示在手机顶部。已配置 OpenAI 但请求失败时不会把同一问题转发到其他服务。机票图片仅在主动确认后发往 OpenAI。OpenAI 默认模型为 `gpt-4.1-mini`。Worker 按北京时间每日最多允许全站 120 次问答、20 次识票，调用前计数，失败也占次数。可在 `wrangler.jsonc` 调低 `CHAT_DAILY_LIMIT` 和 `SCAN_DAILY_LIMIT`，设为 0 关闭相应功能。次数上限不等同于金额上限。演示结束可以将两个上限设为 0 后部署，原二维码仍可打开本机版。
+点手机左上角切换在线模型或本机助手。按实际可用的密钥优先选 DeepSeek 官方 API（默认 `deepseek-flash`）或 OpenAI（默认 `gpt-4.1-mini`）。也可以用 Cloudflare 托管的 GPT-OSS 20B 或 Llama 3.3。Cloudflare 模型失败时可在同一平台尝试 Llama，消息标注实际回答的模型。机票确认页会标明图片的接收方，优先 OpenAI，未配置时使用 Cloudflare 的 Llama 4 Scout。只用脱敏示例票，核对后再应用。
 
-Worker 只持久化每日计数，机票和问答不写入应用数据库，浏览器离线缓存排除 API。请求 OpenAI 时设置 `store: false`，数据处理以服务商政策为准。接口地址在浏览器里可见，密钥仅供服务端调用。
+公开体验默认不设每日次数和按 IP 限流，调用会消耗部署者对应平台的额度，费用及限额由平台决定。可把 `wrangler.jsonc` 中的 `CHAT_DAILY_LIMIT`、`SCAN_DAILY_LIMIT` 从 `unlimited` 改为 0 并部署以关闭对应服务，或指定每日次数。开启次数控制时仅记录每日累计次数。模型密钥只放在服务器运行时的 Secret，问答和机票不会写入应用数据库。
 
 ## 本地开发
 

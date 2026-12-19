@@ -1,6 +1,8 @@
 // The installed PWA and the normal browser use the same origin. There is no
 // relay address, pairing code, credential or model configuration on the phone.
+export type Model = { id: string; label: string; provider: string };
 export type Result = {
+  model?: string;
   status: number;
   answer: string;
   preview?: { kind: "wc" | "cafe" | "food"; minutes: number | null };
@@ -9,6 +11,9 @@ export type WebService = {
   chat: boolean;
   scan: boolean;
   provider: string;
+  models: Model[];
+  selected?: Model;
+  scanProvider: string;
   checking: boolean;
   reason?: "offline" | "disabled" | "unreachable";
   retry: () => Promise<void>;
@@ -34,9 +39,23 @@ function publish(state: Partial<WebService>) {
   Object.assign(host.yuntuService, state);
   window.dispatchEvent(new Event("yuntu-service"));
 }
+let preference = "";
+export function chooseModel(model: Model) {
+  preference = model.id;
+  publish({ provider: model.provider, selected: model });
+}
 function disable(reason: WebService["reason"]) {
   ++revision;
-  publish({ chat: false, scan: false, provider: "", checking: false, reason });
+  publish({
+    chat: false,
+    scan: false,
+    provider: "",
+    selected: undefined,
+    models: [],
+    scanProvider: "",
+    checking: false,
+    reason,
+  });
 }
 async function request(path: string, init: RequestInit, ms: number) {
   const timer = new AbortController();
@@ -72,10 +91,15 @@ async function refresh(manual = false) {
       typeof data?.scan !== "boolean"
     )
       return disable("unreachable");
+    const models: Model[] = Array.isArray(data.models) ? data.models : [];
+    const selected = models.find((m) => m.id === preference) ?? models[0];
     publish({
       chat: data.chat,
+      models,
+      selected,
+      scanProvider: data.scanProvider ?? "OpenAI",
       scan: data.scan,
-      provider: data.provider === "Cloudflare" ? "Cloudflare" : "OpenAI",
+      provider: selected?.provider ?? data.provider ?? "OpenAI",
       checking: false,
       reason: data.chat ? undefined : "disabled",
     });
@@ -87,6 +111,8 @@ host.yuntuService = {
   chat: false,
   scan: false,
   provider: "",
+  models: [],
+  scanProvider: "",
   checking: true,
   retry: () => refresh(true),
 };
@@ -104,6 +130,9 @@ void refresh();
 export async function call(
   action: "ask" | "scan",
   value: unknown,
+  displayed = action === "ask"
+    ? host.yuntuService.provider
+    : host.yuntuService.scanProvider,
 ): Promise<Result> {
   const failed = { status: 503, answer: "" };
   if (!(action === "ask" ? host.yuntuService.chat : host.yuntuService.scan))
@@ -115,8 +144,10 @@ export async function call(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Yuntu-Provider":
-            action === "ask" ? host.yuntuService.provider : "OpenAI",
+          "X-Yuntu-Provider": displayed,
+          ...(action === "ask" && host.yuntuService.selected
+            ? { "X-Yuntu-Model": host.yuntuService.selected.id }
+            : {}),
         },
         body: JSON.stringify(value),
       },
@@ -124,6 +155,9 @@ export async function call(
     );
     if (status === 503) void refresh();
     if (status !== 200) return { status, answer: "" };
+    const model = host.yuntuService.models.find(
+      (m) => m.id === (data?.model ?? host.yuntuService.selected?.id),
+    )?.label;
     const proposal = data?.preview;
     if (
       action === "ask" &&
@@ -134,12 +168,13 @@ export async function call(
           proposal.minutes >= 1 &&
           proposal.minutes <= 90))
     ) {
-      return { status, answer: "", preview: proposal };
+      return { status, model, answer: "", preview: proposal };
     }
     if (!data || (action === "ask" && typeof data.answer !== "string"))
       return { status: 502, answer: "" };
     return {
       status,
+      model,
       answer: action === "ask" ? data.answer : JSON.stringify(data),
     };
   } catch {

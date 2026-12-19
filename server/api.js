@@ -1,9 +1,12 @@
+import { cloudScan } from "./cloudVision.js";
 import { review, scanPayload } from "./tickets.js";
 import {
   chatPayload,
   validQuestion,
   readStop,
   workersChat,
+  chatMessages,
+  parseChatText,
 } from "./assistant.js";
 
 const json = (body, status = 200) =>
@@ -17,7 +20,8 @@ const json = (body, status = 200) =>
 const fail = (status) => json({ error: status }, status);
 export function limit(env, action) {
   const value = action === "ask" ? env.CHAT_DAILY_LIMIT : env.SCAN_DAILY_LIMIT;
-  const n = Number(value ?? (action === "ask" ? 120 : 20));
+  if (value == null || value === "unlimited") return Infinity;
+  const n = Number(value);
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
 async function read(req, limit) {
@@ -59,14 +63,42 @@ function validImage(image) {
 }
 export async function handle(request, env, send = fetch) {
   const url = new URL(request.url);
-  const hasKey = Boolean(env.OPENAI_API_KEY?.trim());
-  const cloud = !hasKey && !!env.AI;
-  const chat = (hasKey || cloud) && limit(env, "ask") > 0;
-  const scan = hasKey && limit(env, "scan") > 0;
+
+  const openAI = Boolean(env.OPENAI_API_KEY?.trim());
+  const models = [];
+  // The phone selects only a fixed alias. Keys and endpoint URLs stay here.
+  if (limit(env, "ask") > 0) {
+    if (env.DEEPSEEK_API_KEY?.trim())
+      models.push({ id: "deepseek", provider: "DeepSeek", label: "DeepSeek" });
+    if (openAI) models.push({ id: "openai", provider: "OpenAI", label: "GPT" });
+    if (env.AI) {
+      models.push({ id: "gpt", provider: "Cloudflare", label: "GPT-OSS 20B" });
+      if (env.CF_DEEPSEEK === "1")
+        models.push({
+          id: "flash",
+          provider: "Cloudflare",
+          label: "DeepSeek V4.1",
+        });
+      models.push({ id: "llama", provider: "Cloudflare", label: "Llama 3.3" });
+    }
+  }
+  const scanProvider =
+    limit(env, "scan") === 0
+      ? null
+      : openAI
+        ? "OpenAI"
+        : env.AI
+          ? "Cloudflare"
+          : null;
+  const provider = models[0]?.provider ?? null;
   if (url.pathname === "/api/status" && request.method === "GET")
-    return json(
-      cloud && chat ? { chat, scan, provider: "Cloudflare" } : { chat, scan },
-    );
+    return json({
+      chat: !!provider,
+      scan: !!scanProvider,
+      provider,
+      models,
+      scanProvider,
+    });
   if (!["/api/ask", "/api/scan"].includes(url.pathname)) return fail(404);
   if (request.method !== "POST") return fail(405);
   const site = request.headers.get("Sec-Fetch-Site");
@@ -77,15 +109,13 @@ export async function handle(request, env, send = fetch) {
     return fail(403);
   const action = url.pathname.slice(5);
   const ticket = action === "scan";
-  if (!(ticket ? scan : chat)) return fail(503);
-  // Do not send a conversation to a different provider from the one
-  // displayed on the device, including clients cached before this release.
-  if (
-    !ticket &&
-    (request.headers.get("X-Yuntu-Provider") || "OpenAI") !==
-      (cloud ? "Cloudflare" : "OpenAI")
-  )
-    return fail(503);
+  const requested = request.headers.get("X-Yuntu-Model");
+  const displayed = request.headers.get("X-Yuntu-Provider") || "OpenAI";
+  const selected = models.find(
+    (m) => m.provider === displayed && (!requested || requested === m.id),
+  );
+  // Never silently forward an old tab's input to a different provider.
+  if (ticket ? scanProvider !== displayed : !selected) return fail(503);
   const body = await read(request, ticket ? 3 * 1024 * 1024 : 32768);
   if (body instanceof Response) return body;
   if (ticket) {
@@ -94,21 +124,55 @@ export async function handle(request, env, send = fetch) {
       return fail(422);
   } else if (!validQuestion(body)) return fail(422);
 
-  // Reserve before the first paid request. An unavailable counter fails closed.
-  try {
-    const budget = env.BUDGET.get(env.BUDGET.idFromName("yuntu"));
-    const accepted = await budget.reserve(
-      action,
-      request.headers.get("CF-Connecting-IP") || "local",
-    );
-    if (!accepted) return fail(429);
-  } catch {
-    return fail(503);
+  // Only use the shared counter when the operator explicitly sets a cap.
+  if (Number.isFinite(limit(env, action))) {
+    try {
+      const budget = env.BUDGET.get(env.BUDGET.idFromName("yuntu"));
+      if (!(await budget.reserve(action))) return fail(429);
+    } catch {
+      return fail(503);
+    }
   }
   try {
-    if (cloud && !ticket) {
-      const reply = await workersChat(env.AI, body);
-      return reply ? json(reply) : fail(502);
+    if (ticket && scanProvider === "Cloudflare") {
+      const fields = await cloudScan(env.AI, body.image);
+      return fields ? json(fields) : fail(422);
+    }
+    if (!ticket && selected.provider === "Cloudflare") {
+      const run = async (id) => {
+        const reply = await workersChat(env.AI, body, id);
+        if (!reply) throw Error("Invalid answer");
+        return json({ ...reply, model: id });
+      };
+      try {
+        return await run(selected.id);
+      } catch (error) {
+        if (selected.id === "llama") throw error;
+        // Same Cloudflare binding. The message displays the actual model.
+        return await run("llama");
+      }
+    }
+    if (!ticket && selected.id === "deepseek") {
+      const response = await send("https://api.deepseek.com/chat/completions", {
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(24500),
+        headers: {
+          Authorization: "Bearer " + env.DEEPSEEK_API_KEY.trim(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: env.DEEPSEEK_MODEL || "deepseek-flash",
+          messages: chatMessages(body),
+          thinking: { type: "disabled" },
+          stream: false,
+          max_tokens: 320,
+        }),
+      });
+      if (!response.ok) return fail(response.status === 429 ? 429 : 502);
+      const result = await response.json();
+      const reply = parseChatText(result?.choices?.[0]?.message?.content, body);
+      return reply ? json({ ...reply, model: selected.id }) : fail(502);
     }
     const response = await send("https://api.openai.com/v1/responses", {
       method: "POST",

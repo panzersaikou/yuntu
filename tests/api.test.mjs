@@ -117,7 +117,13 @@ test("prompt references the same T2 map as the phone and follows the UI language
 });
 test("no paid request for invalid origins, consent, oversized bodies or unexpected fields", async () => {
   const status = await handle(new Request(origin + "/api/status"), {});
-  assert.deepEqual(await status.json(), { chat: false, scan: false });
+  assert.deepEqual(await status.json(), {
+    chat: false,
+    scan: false,
+    provider: null,
+    models: [],
+    scanProvider: null,
+  });
   assert.equal((await handle(post("ask", question), {})).status, 503);
   for (const [req, code] of [
     [post("ask", question, { Origin: "https://example.org" }), 403],
@@ -137,7 +143,15 @@ test("no paid request for invalid origins, consent, oversized bodies or unexpect
     [post("unknown", {}), 404],
   ])
     assert.equal((await handle(req, settings)).status, code);
-  assert.equal((await handle(post("ask", question), settings)).status, 503);
+  assert.equal(
+    (
+      await handle(post("ask", question), {
+        ...settings,
+        CHAT_DAILY_LIMIT: "100",
+      })
+    ).status,
+    503,
+  );
 });
 test("provider failures do not leak request data", async () => {
   const env = {
@@ -204,7 +218,13 @@ test("workerd serves chat and review with one shared, concurrency-safe budget an
       body: JSON.stringify(payload),
     });
   const state = await mf.dispatchFetch(origin + "/api/status");
-  assert.deepEqual(await state.json(), { chat: true, scan: true });
+  assert.deepEqual(await state.json(), {
+    chat: true,
+    scan: true,
+    provider: "OpenAI",
+    models: [{ id: "openai", provider: "OpenAI", label: "GPT" }],
+    scanProvider: "OpenAI",
+  });
   const chat = await send("ask", question);
   assert.equal(chat.status, 200);
   assert.deepEqual(await chat.json(), { answer: "Board by group." });
@@ -225,4 +245,51 @@ test("workerd serves chat and review with one shared, concurrency-safe budget an
     assert.equal(body.store, false);
     assert.ok(!JSON.stringify(body).includes(secret));
   }
+});
+
+test("DeepSeek direct uses its own key, guards provider selection and parses a proposed stop", async () => {
+  const env = {
+    ...settings,
+    DEEPSEEK_API_KEY: "demo-test-not-a-key",
+    CHAT_DAILY_LIMIT: "unlimited",
+  };
+  const q = { ...question, route: [], question: "I would like a quick bite" };
+  const provider = {
+    "X-Yuntu-Provider": "DeepSeek",
+    "X-Yuntu-Model": "deepseek",
+  };
+  const res = await handle(post("ask", q, provider), env, async (url, init) => {
+    assert.equal(url, "https://api.deepseek.com/chat/completions");
+    assert.equal(init.headers.Authorization, "Bearer " + env.DEEPSEEK_API_KEY);
+    assert.equal(JSON.parse(init.body).messages.at(-1).content, q.question);
+    return Response.json({
+      choices: [
+        { message: { content: JSON.stringify({ kind: "food", minutes: 8 }) } },
+      ],
+    });
+  });
+  assert.deepEqual(await res.json(), {
+    preview: { kind: "food", minutes: 8 },
+    model: "deepseek",
+  });
+  assert.equal((await handle(post("ask", q, provider), settings)).status, 503);
+});
+test("Cloudflare names the responding model and cannot forward a stale photo consent", async () => {
+  const env = {
+    AI: {
+      async run(id) {
+        if (id.includes("gpt-oss")) throw new Error();
+        return { response: "B268" };
+      },
+    },
+  };
+  const request = post("ask", question, {
+    "X-Yuntu-Provider": "Cloudflare",
+    "X-Yuntu-Model": "gpt",
+  });
+  assert.deepEqual(await (await handle(request, env)).json(), {
+    answer: "B268",
+    model: "llama",
+  });
+  assert.equal((await handle(post("scan", ticket), env)).status, 503);
 });
