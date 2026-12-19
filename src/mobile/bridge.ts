@@ -75,7 +75,7 @@ async function refresh(manual = false) {
     publish({
       chat: data.chat,
       scan: data.scan,
-      provider: "OpenAI",
+      provider: data.provider === "Cloudflare" ? "Cloudflare" : "OpenAI",
       checking: false,
       reason: data.chat ? undefined : "disabled",
     });
@@ -113,7 +113,11 @@ export async function call(
       action,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Yuntu-Provider":
+            action === "ask" ? host.yuntuService.provider : "OpenAI",
+        },
         body: JSON.stringify(value),
       },
       action === "scan" ? 55000 : 30000,

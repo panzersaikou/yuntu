@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "yuntu-app",
+  "name": "yuntuu",
+  "keep_vars": true,
+  "ai": { "binding": "AI" },
   "main": "server/index.js",
   "compatibility_date": "2026-05-01",
   "workers_dev": true,

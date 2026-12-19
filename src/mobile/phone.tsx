@@ -244,7 +244,7 @@ function App() {
   useEffect(() => {
     history.current = [];
     notifyShell("assistant", localOnly ? "local" : "auto");
-  }, [service.chat, localOnly]);
+  }, [service.chat, service.provider, localOnly]);
   function switchLanguage() {
     const next = language === "en" ? "zh" : "en";
     document.documentElement.lang = next === "en" ? "en" : "zh-CN";

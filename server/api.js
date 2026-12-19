@@ -1,5 +1,10 @@
 import { review, scanPayload } from "./tickets.js";
-import { chatPayload, validQuestion, readStop } from "./assistant.js";
+import {
+  chatPayload,
+  validQuestion,
+  readStop,
+  workersChat,
+} from "./assistant.js";
 
 const json = (body, status = 200) =>
   Response.json(body, {
@@ -55,10 +60,13 @@ function validImage(image) {
 export async function handle(request, env, send = fetch) {
   const url = new URL(request.url);
   const hasKey = Boolean(env.OPENAI_API_KEY?.trim());
-  const chat = hasKey && limit(env, "ask") > 0;
+  const cloud = !hasKey && !!env.AI;
+  const chat = (hasKey || cloud) && limit(env, "ask") > 0;
   const scan = hasKey && limit(env, "scan") > 0;
   if (url.pathname === "/api/status" && request.method === "GET")
-    return json({ chat, scan });
+    return json(
+      cloud && chat ? { chat, scan, provider: "Cloudflare" } : { chat, scan },
+    );
   if (!["/api/ask", "/api/scan"].includes(url.pathname)) return fail(404);
   if (request.method !== "POST") return fail(405);
   const site = request.headers.get("Sec-Fetch-Site");
@@ -70,6 +78,14 @@ export async function handle(request, env, send = fetch) {
   const action = url.pathname.slice(5);
   const ticket = action === "scan";
   if (!(ticket ? scan : chat)) return fail(503);
+  // Do not send a conversation to a different provider from the one
+  // displayed on the device, including clients cached before this release.
+  if (
+    !ticket &&
+    (request.headers.get("X-Yuntu-Provider") || "OpenAI") !==
+      (cloud ? "Cloudflare" : "OpenAI")
+  )
+    return fail(503);
   const body = await read(request, ticket ? 3 * 1024 * 1024 : 32768);
   if (body instanceof Response) return body;
   if (ticket) {
@@ -90,6 +106,10 @@ export async function handle(request, env, send = fetch) {
     return fail(503);
   }
   try {
+    if (cloud && !ticket) {
+      const reply = await workersChat(env.AI, body);
+      return reply ? json(reply) : fail(502);
+    }
     const response = await send("https://api.openai.com/v1/responses", {
       method: "POST",
       redirect: "manual",
