@@ -7,6 +7,8 @@ import {
   workersChat,
   chatMessages,
   parseChatText,
+  passengerText,
+  inferenceInfo,
 } from "./assistant.js";
 
 const json = (body, status = 200) =>
@@ -163,7 +165,7 @@ export async function handle(request, env, send = fetch) {
         },
         body: JSON.stringify({
           model: env.DEEPSEEK_MODEL || "deepseek-flash",
-          messages: chatMessages(body),
+          messages: chatMessages(body, "DeepSeek"),
           thinking: { type: "disabled" },
           stream: false,
           max_tokens: 320,
@@ -172,7 +174,9 @@ export async function handle(request, env, send = fetch) {
       if (!response.ok) return fail(response.status === 429 ? 429 : 502);
       const result = await response.json();
       const reply = parseChatText(result?.choices?.[0]?.message?.content, body);
-      return reply ? json({ ...reply, model: selected.id }) : fail(502);
+      return reply
+        ? json({ ...reply, model: selected.id, ...inferenceInfo(result) })
+        : fail(502);
     }
     const response = await send("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -202,7 +206,9 @@ export async function handle(request, env, send = fetch) {
         result.output?.filter((item) => item.type === "function_call") ?? [];
       if (calls.length) {
         const preview = calls.length === 1 && readStop(calls[0]);
-        return preview ? json({ preview }) : fail(502);
+        return preview
+          ? json({ preview, model: selected.id, ...inferenceInfo(result) })
+          : fail(502);
       }
     }
     const parts = result.output
@@ -214,10 +220,13 @@ export async function handle(request, env, send = fetch) {
       parts[0].type !== "output_text"
     )
       return fail(502);
-    const answer = parts[0].text.trim();
-    if (!ticket)
-      return answer ? json({ answer: answer.slice(0, 1200) }) : fail(502);
-    const fields = review(JSON.parse(answer));
+    if (!ticket) {
+      const answer = passengerText(parts[0].text);
+      return answer
+        ? json({ answer, model: selected.id, ...inferenceInfo(result) })
+        : fail(502);
+    }
+    const fields = review(JSON.parse(parts[0].text));
     return fields ? json(fields) : fail(422);
   } catch (e) {
     // Never echo upstream errors, questions or images, even when parsing fails.

@@ -19,14 +19,15 @@ def phone(browser, device):
         req=route.request
         path=urlparse(req.url).path
         if path == "/api/status":
-            return route.fulfill(json={"chat":True,"scan":True})
+            return route.fulfill(json={"chat":True,"scan":True,"provider":"DeepSeek","scanProvider":"OpenAI","models":[{"id":"deepseek","label":"DeepSeek","provider":"DeepSeek"}]})
         calls.append(path)
         data = req.post_data_json
         if path == "/api/scan":
             assert data["consent"] and data["image"].startswith("/9j/")
             return route.fulfill(json={"status":"review","fields":{"flight_number":"GM8822","flight_date":"2027-05-24","gate":"B267","origin":"CAN","terminal":"T2","destination":"PKX"},"gate_ref":"B267","cutoff_at":"2027-05-24T14:45","cutoff_source":"estimated","cutoff_estimate_min":15})
         assert path == "/api/ask" and data["language"]=="en" and len(data["history"])<=4
-        return route.fulfill(json={"answer":"Check the boarding group on your pass."})
+        assert req.headers["x-yuntu-model"]=="deepseek"
+        return route.fulfill(json={"answer":"Check the boarding group on your pass.","model":"deepseek","inference":{"model":"deepseek-flash","tokens":437}})
     page.route("**/api/*",mock)
     def tap(text): page.get_by_text(text,exact=True).last.tap()
     page.goto(URL)
@@ -34,7 +35,7 @@ def phone(browser, device):
     page.locator("#connection").tap()
     page.locator(".web-modes button").filter(has_text="Local guide").tap()
     page.locator("#connection").filter(has_text="Local guide").tap()
-    page.locator(".web-modes button").filter(has_text="Online AI").tap()
+    page.locator('.web-modes button[data-model="deepseek"]').tap()
     tap("Scan a ticket or boarding pass")
     page.locator('input[type="file"]').set_input_files(str(ROOT / "public/icon-192.png"))
     page.get_by_text("Agree and send to OpenAI").wait_for()
@@ -67,7 +68,12 @@ def phone(browser, device):
     page.locator("#tabs button").nth(2).tap()
     tap("Ask AI · Boarding groups")
     page.get_by_text("Check the boarding group on your pass.").wait_for()
+    page.locator(".reply-info summary").tap()
+    expect(page.locator(".reply-info")).to_contain_text("DeepSeek API · deepseek-flash")
+    expect(page.locator(".reply-info")).to_contain_text("437 tokens total")
+    page.locator(".reply-info summary").tap()
     tap("I need a restroom now")
+    expect(page.locator(".bubble.guide").last.locator(".author")).to_have_text("On-device")
     tap("Confirm change")
     body = page.locator('body').inner_text()
     assert body.index('Accessible restroom')<body.index('G10 Check-in')

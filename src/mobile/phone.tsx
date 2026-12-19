@@ -87,7 +87,7 @@ import "../navigation/navigation.css";
 import "./phone.css";
 
 import { english, tr, label, describe, type Language } from "../language";
-import { host, notifyShell, call } from "./bridge";
+import { host, notifyShell, call, type ReplyInfo } from "./bridge";
 import { WebConnect, serviceStatus, connectionError } from "./Connect";
 
 type Live = ReturnType<typeof useLive>;
@@ -105,6 +105,7 @@ type Message = {
   text: string;
   source?: "ai" | "local";
   model?: string;
+  info?: ReplyInfo;
   place?: Location;
   proposal?: {
     kind: Kind;
@@ -114,6 +115,44 @@ type Message = {
     edit?: boolean;
   };
 };
+function ReplySource({ message }: { message: Message }) {
+  const { source, model, info, proposal } = message;
+  if (!source) return null;
+  if (source === "local")
+    return <small className="author">{tr("本机计算", "On-device")}</small>;
+  const label = tr("在线 AI", "Online AI") + (model ? " · " + model : "");
+  if (!info) return <small className="author">{label}</small>;
+  return (
+    <details className="reply-info">
+      <summary>
+        <small className="author">
+          {label}
+          {proposal && tr(" + 本机计算", " + On-device")}
+        </small>
+        <ChevronDown size={15} aria-hidden />
+      </summary>
+      <div>
+        {info.provider} API{info.model && " · " + info.model}
+        <br />
+        {tr("请求往返 ", "Round trip ")}
+        {(info.elapsedMs / 1000).toFixed(2)} s
+        {info.tokens != null &&
+          tr(
+            " · 共 " + info.tokens + " tokens",
+            " · " + info.tokens + " tokens total",
+          )}
+        {proposal && (
+          <p>
+            {tr(
+              "模型识别需求，手机计算路线和时间。",
+              "The model understood the request. Your phone calculated the route and timing.",
+            )}
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
 const clock = (n: number) =>
   time(n) + ":" + String(new Date(n).getSeconds()).padStart(2, "0");
 const allowance = (n: number) =>
@@ -896,6 +935,7 @@ function App() {
     write("");
     askRef.current?.blur();
     let replyModel: string | undefined;
+    let replyInfo: ReplyInfo | undefined;
     const answer = (
       message: string,
       place?: Location,
@@ -913,6 +953,7 @@ function App() {
           proposal,
           source,
           model: replyModel,
+          info: replyInfo,
         },
       ]);
     };
@@ -1214,6 +1255,7 @@ function App() {
       if (request !== revision.current) return;
       if (result.status === 200) {
         replyModel = result.model;
+        replyInfo = result.info;
         if (result.preview) {
           if (checkingVisit)
             return answer(
@@ -1995,14 +2037,7 @@ function App() {
             </div>
             {messages.map((m, i) => (
               <div key={i} className={"bubble " + m.by}>
-                {m.source && (
-                  <small className="author">
-                    {m.source === "ai"
-                      ? tr("在线 AI", "Online AI") +
-                        (m.model ? " · " + m.model : "")
-                      : tr("本机计算", "On-device")}
-                  </small>
-                )}
+                <ReplySource message={m} />
                 {m.text}
                 {m.place && (
                   <button className="where" onClick={() => openPoint(m.place!)}>

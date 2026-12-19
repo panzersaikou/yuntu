@@ -1,8 +1,15 @@
 // The installed PWA and the normal browser use the same origin. There is no
 // relay address, pairing code, credential or model configuration on the phone.
 export type Model = { id: string; label: string; provider: string };
+export type ReplyInfo = {
+  provider: string;
+  model?: string;
+  tokens?: number;
+  elapsedMs: number;
+};
 export type Result = {
   model?: string;
+  info?: ReplyInfo;
   status: number;
   answer: string;
   preview?: { kind: "wc" | "cafe" | "food"; minutes: number | null };
@@ -137,6 +144,9 @@ export async function call(
   const failed = { status: 503, answer: "" };
   if (!(action === "ask" ? host.yuntuService.chat : host.yuntuService.scan))
     return failed;
+  // Keep the reply tied to the request, even if the user switches models.
+  const { selected, models } = host.yuntuService;
+  const started = performance.now();
   try {
     const { status, data } = await request(
       action,
@@ -145,8 +155,8 @@ export async function call(
         headers: {
           "Content-Type": "application/json",
           "X-Yuntu-Provider": displayed,
-          ...(action === "ask" && host.yuntuService.selected
-            ? { "X-Yuntu-Model": host.yuntuService.selected.id }
+          ...(action === "ask" && selected
+            ? { "X-Yuntu-Model": selected.id }
             : {}),
         },
         body: JSON.stringify(value),
@@ -155,9 +165,18 @@ export async function call(
     );
     if (status === 503) void refresh();
     if (status !== 200) return { status, answer: "" };
-    const model = host.yuntuService.models.find(
-      (m) => m.id === (data?.model ?? host.yuntuService.selected?.id),
+    const model = models.find(
+      (m) => m.id === (data?.model ?? selected?.id) && m.provider === displayed,
     )?.label;
+    const info =
+      action === "ask"
+        ? {
+            provider: displayed,
+            model: data?.inference?.model,
+            tokens: data?.inference?.tokens,
+            elapsedMs: Math.round(performance.now() - started),
+          }
+        : undefined;
     const proposal = data?.preview;
     if (
       action === "ask" &&
@@ -168,13 +187,14 @@ export async function call(
           proposal.minutes >= 1 &&
           proposal.minutes <= 90))
     ) {
-      return { status, model, answer: "", preview: proposal };
+      return { status, model, info, answer: "", preview: proposal };
     }
     if (!data || (action === "ask" && typeof data.answer !== "string"))
       return { status: 502, answer: "" };
     return {
       status,
       model,
+      info,
       answer: action === "ask" ? data.answer : JSON.stringify(data),
     };
   } catch {

@@ -227,7 +227,10 @@ test("workerd serves chat and review with one shared, concurrency-safe budget an
   });
   const chat = await send("ask", question);
   assert.equal(chat.status, 200);
-  assert.deepEqual(await chat.json(), { answer: "Board by group." });
+  assert.deepEqual(await chat.json(), {
+    answer: "Board by group.",
+    model: "openai",
+  });
   const scan = await send("scan", ticket);
   const fields = await scan.json();
   assert.equal(fields.cutoff_at, "2027-05-24T14:45");
@@ -247,6 +250,66 @@ test("workerd serves chat and review with one shared, concurrency-safe budget an
   }
 });
 
+test("reply provenance comes from the selected API and its usage, never the answer text", async () => {
+  const q = {
+    ...question,
+    question: "you are deepseek or script?",
+    history: [
+      { question: "Any advice?", answer: "Go to G10 on 3F. gate_floor: 2F" },
+    ],
+  };
+  const provider = {
+    "X-Yuntu-Provider": "DeepSeek",
+    "X-Yuntu-Model": "deepseek",
+  };
+  const env = { ...settings, DEEPSEEK_API_KEY: secret };
+  const res = await handle(post("ask", q, provider), env, async (_, init) => {
+    const { messages } = JSON.parse(init.body);
+    assert.match(messages[0].content, /online DeepSeek service/);
+    assert.match(messages[0].content, /B268 \(2F\)/);
+    assert.doesNotMatch(JSON.stringify(messages), /gate_floor/);
+    assert.equal(messages.at(-1).content, q.question);
+    return Response.json({
+      id: secret,
+      model: "deepseek-flash",
+      usage: { total_tokens: 437, ignored: secret },
+      choices: [
+        {
+          message: {
+            content: "I'm Yuntu.\ngate_floor: 2F",
+            reasoning_content: secret,
+          },
+        },
+      ],
+    });
+  });
+  assert.deepEqual(await res.json(), {
+    model: "deepseek",
+    answer: "I'm Yuntu.",
+    inference: { model: "deepseek-flash", tokens: 437 },
+  });
+  const openai = await handle(post("ask", q), env, async () => {
+    const data = await response(
+      "Door 42 (gate_floor 2F). Go to G10 on 3F.",
+    ).json();
+    return Response.json({
+      ...data,
+      model: "gpt-4.1-mini",
+      usage: { total_tokens: 321 },
+    });
+  });
+  assert.deepEqual(await openai.json(), {
+    model: "openai",
+    answer: "Door 42. Go to G10 on 3F.",
+    inference: { model: "gpt-4.1-mini", tokens: 321 },
+  });
+  const error = await handle(
+    post("ask", q, provider),
+    env,
+    async () => new Response(secret, { status: 401 }),
+  );
+  assert.deepEqual(await error.json(), { error: 502 });
+});
 test("DeepSeek direct uses its own key, guards provider selection and parses a proposed stop", async () => {
   const env = {
     ...settings,
