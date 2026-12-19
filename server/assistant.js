@@ -197,7 +197,9 @@ export async function workersChat(ai, q) {
   const answer = response.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
   if (answer.startsWith("{")) {
     if (!q.route || q.progress === "arrived") return;
-    const preview = validatePreview(JSON.parse(answer));
+    const suggestion = JSON.parse(answer);
+    if (!keys(suggestion, ["kind", "minutes"])) return;
+    const preview = validatePreview({ minutes: null, ...suggestion });
     return preview && { preview };
   }
   return { answer: answer.slice(0, 1200) };
