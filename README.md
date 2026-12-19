@@ -2,8 +2,14 @@
 
 | Choose a version | Main file | Speaker notes |
 | --- | --- | --- |
-| [Final presentation v2](final-v2/) · 2:28 | [Widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Final-v2-Presentation.mp4) · [Portrait MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Final-v2-Mobile.mp4) | [PDF](final-v2/YunTu-Final-v2-Cues.pdf) · [Word](final-v2/YunTu-Final-v2-Cues.docx) |
-| [Roadshow](roadshow/) · 2:00 | [Download interactive demo](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/YunTu-Roadshow-Live.html) · [Backup MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/YunTu-Roadshow.mp4) | [PDF](roadshow/YunTu-Roadshow.pdf) · [Word](roadshow/YunTu-Roadshow.docx) |
+| **Final presentation · 2:28** | [Download the new widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/focus/YunTu-Final-v3-Presentation.mp4) | [PDF](final-v2/YunTu-Final-v2-Cues.pdf) · [Word](final-v2/YunTu-Final-v2-Cues.docx) |
+| **Roadshow · 2:00** | [Download the new widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/focus/YunTu-Roadshow-Focus.mp4) | [PDF](roadshow/YunTu-Roadshow.pdf) · [Word](roadshow/YunTu-Roadshow.docx) |
+| [Original framing · v2](final-v2/) · 2:28 | [Widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Final-v2-Presentation.mp4) · [Portrait MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-v2/YunTu-Final-v2-Mobile.mp4) | [PDF](final-v2/YunTu-Final-v2-Cues.pdf) · [Word](final-v2/YunTu-Final-v2-Cues.docx) |
+| [Interactive roadshow](roadshow/) · 2:00 | [Download interactive demo](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/YunTu-Roadshow-Live.html) · [Backup MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow/YunTu-Roadshow.mp4) | [PDF](roadshow/YunTu-Roadshow.pdf) · [Word](roadshow/YunTu-Roadshow.docx) |
+
+## Widescreen cuts with close-ups
+
+The camera follows the action on the phone, from the gate alert at the top of the screen to the assistant’s reply further down. The English explanations stay in place. Both videos keep the original chapter timings, so the same speaker notes apply. For the interactive roadshow, use the HTML file in the table.
 
 ## Final presentation v2
 
