@@ -5,14 +5,15 @@
 | Edition | Audio | Download | Present |
 | --- | --- | --- | --- |
 | [**Roadshow · 1:30**](roadshow-white/) | English narration and music | [1080p MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow-white/YunTu-Roadshow-90s-Voiced.mp4) | [Autoplay slides with embedded video](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow-white/YunTu-Roadshow-Voiced.pptx) |
-| [**Final presentation · 2:34**](final-white/) | Instrumental music only | [1080p MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-white/YunTu-Final-154s.mp4) | [One-page English speaker cues](final-white/YunTu-Final-154s-Cues.pdf) |
+| [**Final presentation · Function overview · 2:34**](final-functions/) | Instrumental music only | [1080p MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-functions/YunTu-Final-Functions-154s.mp4) | [Updated English speaker cues](final-functions/YunTu-Functions-Cues.pdf) |
 
-The roadshow closes at gate B167. The final presentation gives more time to the airport guide, the three map views and the gate change. It also shows an alternate ending after boarding closes.
+The roadshow closes at gate B167. The final presentation follows eight features from trip planning to gate arrival and includes an alternate ending after boarding closes.
 
 ## Previous editions
 
 | Choose a version | Main file | Speaker notes |
 | --- | --- | --- |
+| [Final presentation · Story cut · 2:34](final-white/) | [1080p MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/final-white/YunTu-Final-154s.mp4) | [PDF](final-white/YunTu-Final-154s-Cues.pdf) |
 | [**Roadshow · 1:30**](roadshow-90s/) | [Watch preview](roadshow-90s/#video-preview) · [1080p MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow-90s/YunTu-Roadshow-90s.mp4) | [One-slide mobile demo with QR code and speaker notes](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/roadshow-90s/YunTu-Roadshow-Opening.pptx) |
 | **Final presentation · 2:28** | [Download the new widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/focus/YunTu-Final-v3-Presentation.mp4) | [PDF](final-v2/YunTu-Final-v2-Cues.pdf) · [Word](final-v2/YunTu-Final-v2-Cues.docx) |
 | **Roadshow · 2:00** | [Download the new widescreen MP4](https://github.com/panzersaikou/yuntu/raw/refs/heads/demo-videos/focus/YunTu-Roadshow-Focus.mp4) | [PDF](roadshow/YunTu-Roadshow.pdf) · [Word](roadshow/YunTu-Roadshow.docx) |
